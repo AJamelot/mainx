@@ -31,8 +31,10 @@ class MagnitudeCopy(client.Application):
         self.addMessagingSubscription("LOCATION")
         self.addMessagingSubscription("MAGNITUDE")
         self.setPrimaryMessagingGroup("MAGNITUDE")
-
-        self.magType = "M(USGS)"
+        self.enableCopyToAuthor=["scautoloc,scolv"]
+        self.disableCopyToAuthor=[""]
+        self.disableCopyToMethod=[""]
+        self.magType = ["M(USGS)"]
 
     def createCommandLineDescription(self):
         super().createCommandLineDescription()
@@ -48,8 +50,8 @@ class MagnitudeCopy(client.Application):
             return False
 
         try:
-            self.magType = self.commandline().optionString("mag-type")
-        except Exception:
+            self.magType = self.commandline().optionStrings("mag-type")
+        except RuntimeError:
             pass
 
         return True
@@ -59,10 +61,16 @@ class MagnitudeCopy(client.Application):
             return False
 
         try:
-            self.magType = self.configGetString("magType")
-        except Exception:
+            self.magType = self.configGetStrings("magType")
+        except RuntimeError:
             pass
-
+        
+        try:self.enableCopyToAuthor = self.configGetStrings("enableCopyToAuthor")
+        except: pass
+        try:self.disableCopyToAuthor = self.configGetStrings("disableCopyToAuthor")
+        except: pass
+        try:self.disableCopyToMethod = self.configGetStrings("disableCopyToMethod")
+        except: pass
         return True
 
     def printUsage(self):
@@ -165,19 +173,60 @@ class MagnitudeCopy(client.Application):
         logging.info(f"Processing origin reference {originID} of event {eventID}")
         origin = self.loadOriginWithMagnitudes(originID)
 
-        # check if origin already contains magnitude of desired type
-        for iMag in range(origin.magnitudeCount()):
-            mag = origin.magnitude(iMag)
-            # print(f"origin.magnitude.type: {mag.type()}")
-            if mag.type() == self.magType:
-                logging.info(
-                    f"Origin {originID} already contains desired magnitude of type "
+        # check if origin is from a methodID for which we do not
+        # want to copy the magnitude.
+        if origin.methodID() in self.disableCopyToMethod:
+            logging.debug(
+                f"Origin {originID} with methodID '{origin.methodID()}' "
+                f"do not accept a copy of the magnitude"
+                f"{self.magType}"
+                )
+            return
+
+        # check if new origin is from an author for which we do not
+        # want to copy the magnitude.
+        for auth in self.disableCopyToAuthor:
+            if auth in origin.creationInfo().author():
+                logging.debug(
+                    f"Origin {originID} by author '{origin.creationInfo().author()}' "
+                    f"do not accept a copy of the magnitude"
                     f"{self.magType}"
                 )
                 return
 
+        # check if new origin is from author for which we enabled
+        # a copy of the magnitude type list.
+        checkEnabledAuthor=False
+        for auth in self.enableCopyToAuthor:
+            if auth in origin.creationInfo().author():
+                logging.debug(
+                    f"Origin {originID} by author '{origin.creationInfo().author()}' "
+                    f"is enabled for copy of the magnitude"
+                    f"{self.magType}"
+                )
+                checkEnabledAuthor=True
+                break
+
+        if not checkEnabledAuthor:
+            logging.debug(
+                f"Origin {originID} by author '{origin.creationInfo().author()}' "
+                f"do not accept a copy of the magnitude"
+                f"{self.magType}"
+                )
+            return
+        
+        # check if origin already contains magnitude of desired type
+        for iMag in range(origin.magnitudeCount()):
+            mag = origin.magnitude(iMag)
+            if mag.type() in self.magType:
+                logging.info(
+                    f"Origin {originID} already contains desired magnitude of type "
+                    f"{mag.type()}"
+                )
+                return
+
         logging.debug(
-            f"Origin {originID} does not contain magnitude of type {self.magType} yet"
+            f"Origin {originID} does not contain any magnitude of type {self.magType} yet"
         )
 
         # load event
@@ -210,7 +259,7 @@ class MagnitudeCopy(client.Application):
 
             for iMag in range(templateOrigin.magnitudeCount()):
                 mag = templateOrigin.magnitude(iMag)
-                if mag.type() == self.magType and (
+                if mag.type() in self.magType and (
                     not latestMag or self.createdAfter(latestMag, mag)
                 ):
                     if latestMag:
@@ -228,7 +277,7 @@ class MagnitudeCopy(client.Application):
             self.copyMagnitude(latestMag, origin)
         else:
             logging.info(
-                f"Event {eventID} does not contain an origin with a magnitude of type "
+                f"Event {eventID} does not contain an origin with any magnitude of type "
                 f"{self.magType}"
             )
 

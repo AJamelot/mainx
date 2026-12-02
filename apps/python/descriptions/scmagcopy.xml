@@ -5,10 +5,32 @@
 		Copies magnitudes to new origins referenced by events.
 		</description>
 		<configuration>
-			<parameter name="magType" type="string" default="M(USGS)">
-				<description>
-				Magnitude type to copy if present.
+			<parameter name="magType" type="list:string" default="M(USGS)">
+			        <description>
+				  List of Magnitude type if present to copy to new origins, use `,` separated list.
+				  Only one magnitude type is copied to new origins, so the list order gives the
+				  priority [low to High] so the last magnitude type of the list have the highest 
+				  priority and copy it in the latest origins of an event. 
+				  Magnitude type to copy if present.
 				</description>
+			</parameter>
+			<parameter name="enableCopyToAuthor" type="list:string" default="scautoloc,scolv">
+			        <description>
+				  List of new origin Author name for which you will only copy magnitude.
+				  Use `,` separated list.
+			        </description>
+			</parameter>
+			<parameter name="disableCopyToAuthor" type="list:string" default="">
+			        <description>
+				  List of new origin Author name for which you don't want to copy magnitude.
+				  Use `,` separated list.
+			        </description>
+			</parameter>
+			<parameter name="disableCopyToMethod" type="list:string" default="">
+			        <description>
+			          List of new origin MethodID name for which you don't want to copy magnitude.
+				  Use `,` separated list.
+			        </description>
 			</parameter>
 		</configuration>
 		<command-line>
@@ -57,11 +79,13 @@
 					<description>Do not use the database at all.</description>
 				</option>
 			</group>
-
 			<group name="Processing">
-				<option flag="" long-flag="mag-type" argument="arg" type="string" default="M(USGS)">
+				<option flag="" long-flag="mag-type" argument="arg" type="list:string" default="M(USGS)">
 					<description>
-					Magnitude type to copy if present.
+					  List of Magnitude type if present to copy to new origins, use `,` separated list.
+					  Only one magnitude type is copied to new origins, so the list order gives the
+					  priority [low to High] so the last magnitude type of the list have the highest 
+					  priority and copy it in the latest origins of an event. 
 					</description>
 				</option>
 			</group>
