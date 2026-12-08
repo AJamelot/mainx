@@ -7,31 +7,80 @@
 		<configuration>
 			<parameter name="magType" type="list:string" default="M(USGS)">
 			        <description>
-				  List of Magnitude type if present to copy to new origins, use `,` separated list.
-				  Only one magnitude type is copied to new origins, so the list order gives the
-				  priority [low to High] so the last magnitude type of the list have the highest 
-				  priority and copy it in the latest origins of an event. 
-				  Magnitude type to copy if present.
+				Comma separated list of magnitude types to copy to new origins.
+				The list order gives the magnityde type priority from high to low.
+				Only one type from the list to copy to new origins.
 				</description>
 			</parameter>
-			<parameter name="enableCopyToAuthor" type="list:string" default="scautoloc,scolv">
+			<parameter name="keepTimeline" type="boolean" default="true">
 			        <description>
-				  List of new origin Author name for which you will only copy magnitude.
-				  Use `,` separated list.
-			        </description>
+				Copy magnitude into origin object only created after magnitude creation time.
+				If disabled, user allows to copy magnitude type into an older Origin, useful for
+				delayed review and a change in the proefered Origin of the event.
+				</description>
 			</parameter>
-			<parameter name="disableCopyToAuthor" type="list:string" default="">
+			<parameter name="copyAfterEventUpdate" type="boolean" default="false">
 			        <description>
-				  List of new origin Author name for which you don't want to copy magnitude.
-				  Use `,` separated list.
-			        </description>
+				Enable a magnitude copy after any event update. The magnitude types will be copied
+				into the new preferred Origin if not present. User needs to disable `keepTimeline`
+				to copy magnitude into older Origin creation time.
+				Disbaled by default, magnitudes can be copy only on new added Origins to an event.
+				</description>
 			</parameter>
-			<parameter name="disableCopyToMethod" type="list:string" default="">
-			        <description>
-			          List of new origin MethodID name for which you don't want to copy magnitude.
-				  Use `,` separated list.
-			        </description>
-			</parameter>
+			<group name="magnitudeAuthor">
+			  	<description>
+			    	Filter the magnitude in 'magType' which are copied by author name.
+			  	</description>
+			  	<parameter name="allowed" type="list:string" default="">
+			    		<description>
+			      		List of only allowed magnitude author names which can be copy to new origins.
+					If empty latest available magnitude from magType is copied.  
+			    		</description>
+			  	</parameter>
+			  	<parameter name="denied" type="list:string" default="scmagcopy">
+			    		<description>
+			      		List of denied magnitude author names.
+			    		</description>
+			  	</parameter>
+			</group>
+			<group name="originAuthor">
+			  	<description>
+			    	Filter the new origins by `Author` name where magnitudes are copied.
+			  	</description>
+			  	<parameter name="allowed" type="list:string">
+			    		<description>
+			      		List of allowed author names. An origin with an author other than one part of this
+			      		list will be ignored. An empty string corresponds to an unset author name. If this
+			      		parameter is not set then all author names are allowed.
+			    		</description>
+			  	</parameter>
+			  	<parameter name="denied" type="list:string">
+			    		<description>
+			      		List of denied author names. An origin with an author other than one part of this
+			      		list will be allowed. An empty string corresponds to an unset author name. If this
+			      		parameter is not set then all author names are allowed.
+			    		</description>
+			  	</parameter>
+			</group>
+			<group name="originMethod">
+                                <description>
+                                Filter the new origins by `methodID` name where magnitudes are copied.
+                                </description>
+                                <parameter name="allowed" type="list:string">
+                                        <description>
+					List of allowed methodID names. An origin created by a method other than one part 
+					of this list will be ignored. An empty string corresponds to an unset methodID name. 
+					If this parameter is not set then all methodID names are allowed.
+                                        </description>
+                                </parameter>
+                                <parameter name="denied" type="list:string">
+                                        <description>
+					List of denied methdoID names. An origin created by a method other than one part
+					of this list will be allowed. An empty string corresponds to an unset methodID name. 
+					If this parameter is not set then all methodID names are allowed.
+                                        </description>
+                                </parameter>
+                        </group>
 		</configuration>
 		<command-line>
 			<synopsis>
@@ -82,10 +131,8 @@
 			<group name="Processing">
 				<option flag="" long-flag="mag-type" argument="arg" type="list:string" default="M(USGS)">
 					<description>
-					  List of Magnitude type if present to copy to new origins, use `,` separated list.
-					  Only one magnitude type is copied to new origins, so the list order gives the
-					  priority [low to High] so the last magnitude type of the list have the highest 
-					  priority and copy it in the latest origins of an event. 
+					Comma separated list of magnitude types to copy to new origins.
+					The list order gives the magnityde type priority [from high to low].
 					</description>
 				</option>
 			</group>

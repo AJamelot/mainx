@@ -31,10 +31,15 @@ class MagnitudeCopy(client.Application):
         self.addMessagingSubscription("LOCATION")
         self.addMessagingSubscription("MAGNITUDE")
         self.setPrimaryMessagingGroup("MAGNITUDE")
-        self.enableCopyToAuthor=["scautoloc,scolv"]
-        self.disableCopyToAuthor=[""]
-        self.disableCopyToMethod=[""]
+        self.magAuthorsAllowed = []
+        self.magAuthorsDenied = ["scmagcopy"]
+        self.orgAuthorsAllowed = []
+        self.orgAuthorsDenied = []
+        self.orgMethodsAllowed = []
+        self.orgMethodsDenied = []
         self.magType = ["M(USGS)"]
+        self.copyAfterEventUpdate = False
+        self.keepTimeline = True
 
     def createCommandLineDescription(self):
         super().createCommandLineDescription()
@@ -51,7 +56,7 @@ class MagnitudeCopy(client.Application):
 
         try:
             self.magType = self.commandline().optionStrings("mag-type")
-        except RuntimeError:
+        except Exception:
             pass
 
         return True
@@ -62,15 +67,40 @@ class MagnitudeCopy(client.Application):
 
         try:
             self.magType = self.configGetStrings("magType")
-        except RuntimeError:
+        except Exception:
             pass
-        
-        try:self.enableCopyToAuthor = self.configGetStrings("enableCopyToAuthor")
-        except: pass
-        try:self.disableCopyToAuthor = self.configGetStrings("disableCopyToAuthor")
-        except: pass
-        try:self.disableCopyToMethod = self.configGetStrings("disableCopyToMethod")
-        except: pass
+        try:
+            self.copyAfterEventUpdate = self.configGetBool("copyAfterEventUpdate")
+        except Exception:
+            pass
+        try:
+            self.keepTimeline = self.configGetBool("keepTimeline")
+        except Exception:
+            pass
+        try:
+            self.magAuthorsAllowed = self.configGetStrings("magnitudeAuthor.allowed")
+        except Exception:
+            pass
+        try:
+            self.magAuthorsDenied = self.configGetStrings("magnitudeAuthor.denied")
+        except Exception:
+            pass
+        try:
+            self.orgAuthorsAllowed = self.configGetStrings("originAuthor.allowed")
+        except Exception:
+            pass
+        try:
+            self.orgAuthorsDenied = self.configGetStrings("originAuthor.denied")
+        except Exception:
+            pass
+        try:
+            self.orgMethodsAllowed = self.configGetStrings("originMethod.allowed")
+        except Exception:
+            pass
+        try:
+            self.orgMethodsDenied = self.configGetStrings("originMethod.denied")
+        except Exception:
+            pass
         return True
 
     def printUsage(self):
@@ -82,6 +112,7 @@ class MagnitudeCopy(client.Application):
 
     @staticmethod
     def createdAfter(o1, o2):
+        # Return True if o2 created after o1
         try:
             creationTime1 = o1.creationInfo().creationTime()
         except ValueError:
@@ -167,67 +198,109 @@ class MagnitudeCopy(client.Application):
 
         return origin
 
+    def checkAuthors(self, obj, allowed, denied):
+        # Check if obj has an author name allowed
+        # and denied.
+        # Return true if allowed false if denied
+        objID = obj.publicID()
+        objType = obj.className()
+        check = False
+
+        if len(allowed) > 0:
+            for author in allowed:
+                if author in obj.creationInfo().author():
+                    logging.debug(
+                        f"Author name '{obj.creationInfo().author()}' is allowed."
+                        f"{objType} {objID} eligible for copy."
+                    )
+                    check = True
+                    break
+            if not check:
+                logging.debug(
+                    f"Author name '{obj.creationInfo().author()}' not allowed. "
+                    f"{objType} {objID} ignored for copy."
+                )
+        else:
+            # All new origins regardless author name
+            # can recieve a copy of the selected magnitude
+            check = True
+        # Check denied author list for copy
+        if obj.creationInfo().author() in denied:
+            logging.debug(
+                f"Author name '{obj.creationInfo().author()}' is denied. "
+                f"{objType} {objID} ignored for copy."
+            )
+            check = False
+
+        return check
+
+    def checkMethods(self, obj, allowed, denied):
+        # Check if obj has an author name allowed
+        # and denied.
+        # Return true if allowed false if denied
+        objID = obj.publicID()
+        objType = obj.className()
+        check = False
+        if len(allowed) > 0:
+            for method in allowed:
+                if method in obj.methodID():
+                    logging.debug(
+                        f"MethodID '{obj.methodID()}' is allowed."
+                        f"{objType} {objID} eligible for copy."
+                    )
+                    check = True
+                    break
+            if not check:
+                logging.debug(
+                    f"MethodID '{obj.methodID()}' not allowed."
+                    f"{objType} {objID} ignored for copy."
+                )
+        else:
+            # All new origins regardless methodID name
+            # can recieve a copy of the selected magnitude
+            check = True
+        # Check denied author list for copy
+        if obj.methodID() in denied:
+            logging.debug(
+                f"{objID} from method '{obj.methodID()}' "
+                f"is disabled to get a copy of any magnitude"
+                f"{self.magType}"
+            )
+            check = False
+
+        return check
+
     def processOriginReference(self, eventID, originReference):
         # load origin for reference
         originID = originReference.originID()
         logging.info(f"Processing origin reference {originID} of event {eventID}")
         origin = self.loadOriginWithMagnitudes(originID)
 
-        # check if origin is from a methodID for which we do not
-        # want to copy the magnitude.
-        if origin.methodID() in self.disableCopyToMethod:
-            logging.debug(
-                f"Origin {originID} with methodID '{origin.methodID()}' "
-                f"do not accept a copy of the magnitude"
-                f"{self.magType}"
-                )
-            return
-
-        # check if new origin is from an author for which we do not
-        # want to copy the magnitude.
-        for auth in self.disableCopyToAuthor:
-            if auth in origin.creationInfo().author():
-                logging.debug(
-                    f"Origin {originID} by author '{origin.creationInfo().author()}' "
-                    f"do not accept a copy of the magnitude"
-                    f"{self.magType}"
-                )
-                return
-
-        # check if new origin is from author for which we enabled
-        # a copy of the magnitude type list.
-        checkEnabledAuthor=False
-        for auth in self.enableCopyToAuthor:
-            if auth in origin.creationInfo().author():
-                logging.debug(
-                    f"Origin {originID} by author '{origin.creationInfo().author()}' "
-                    f"is enabled for copy of the magnitude"
-                    f"{self.magType}"
-                )
-                checkEnabledAuthor=True
-                break
-
-        if not checkEnabledAuthor:
-            logging.debug(
-                f"Origin {originID} by author '{origin.creationInfo().author()}' "
-                f"do not accept a copy of the magnitude"
-                f"{self.magType}"
-                )
-            return
-        
         # check if origin already contains magnitude of desired type
+        priorityIdx = None
         for iMag in range(origin.magnitudeCount()):
             mag = origin.magnitude(iMag)
             if mag.type() in self.magType:
+                priorityIdx = self.magType.index(mag.type()) + 1
                 logging.info(
                     f"Origin {originID} already contains desired magnitude of type "
-                    f"{mag.type()}"
+                    f"{mag.type()} with priority {priorityIdx}/{len(self.magType)} "
+                    f"from {self.magType}."
                 )
                 return
 
-        logging.debug(
-            f"Origin {originID} does not contain any magnitude of type {self.magType} yet"
-        )
+        if priorityIdx is None:
+            logging.debug(
+                f"{originID} does not contain any magnitude of type {self.magType}"
+            )
+
+        # check if new origin is filtered out from author lists
+        if not self.checkAuthors(origin, self.orgAuthorsAllowed, self.orgAuthorsDenied):
+            return
+
+        # check if new origin is filtered out from method lists
+        if not self.checkMethods(origin, self.orgMethodsAllowed, self.orgMethodsDenied):
+            return
 
         # load event
         event = self.query().getObject(datamodel.Event.TypeInfo(), eventID)
@@ -246,22 +319,49 @@ class MagnitudeCopy(client.Application):
         # of copyMagnitude.
         latestMag = None
         latestMagOrigin = None
-        for iOriginRef in range(event.originReferenceCount()):
+        latestMagIndex = len(self.magType)
+
+        for iOriginRef in range(orefCount):
             templateOriginID = event.originReference(iOriginRef).originID()
             if templateOriginID == originID:
                 continue
-
             try:
                 templateOrigin = self.loadOriginWithMagnitudes(templateOriginID)
             except ValueError as e:
                 logging.warning(e)
                 continue
+            if self.keepTimeline:
+                # Return True if templateOrigin created after origin
+                if self.createdAfter(origin, templateOrigin):
+                    logging.debug(
+                        f"{templateOriginID} ignored because "
+                        f"Origin created after current origin {originID}."
+                    )
+                    continue
 
             for iMag in range(templateOrigin.magnitudeCount()):
                 mag = templateOrigin.magnitude(iMag)
+
+                # Check magnitude authors filters
+                if not self.checkAuthors(
+                    mag, self.magAuthorsAllowed, self.magAuthorsDenied
+                ):
+                    continue
+
                 if mag.type() in self.magType and (
                     not latestMag or self.createdAfter(latestMag, mag)
                 ):
+                    magIndex = self.magType.index(mag.type()) + 1
+
+                    if self.keepTimeline:
+                        if self.createdAfter(origin, mag):
+                            # Return True if mag created after origin
+                            logging.debug(
+                                f"{self.formatMag(mag)} ignored because created "
+                                f"after current origin {originID}."
+                            )
+                            continue
+
                     if latestMag:
                         logging.debug(
                             f"Found newer template magnitude: {self.formatMag(mag)}"
@@ -270,23 +370,24 @@ class MagnitudeCopy(client.Application):
                         logging.debug(
                             f"Found first template magnitude: {self.formatMag(mag)}"
                         )
-                    latestMag = mag
-                    latestMagOrigin = templateOrigin
+                    if magIndex <= latestMagIndex:
+                        latestMagIndex = magIndex
+                        latestMag = mag
+                        latestMagOrigin = templateOrigin
 
         if latestMag and latestMagOrigin:
             self.copyMagnitude(latestMag, origin)
         else:
             logging.info(
                 f"Event {eventID} does not contain an origin with any magnitude of type "
-                f"{self.magType}"
+                f"{self.magType}."
             )
 
-    def addObject(self, parentID, scobject):  # pylint: disable=W0237
+    def addObject(self, parentID, arg0):
         # process origin references added to events
-        originReference = datamodel.OriginReference.Cast(scobject)
+        originReference = datamodel.OriginReference.Cast(arg0)
         if not originReference:
             return
-
         try:
             self.processOriginReference(parentID, originReference)
         except Exception as e:
@@ -294,6 +395,31 @@ class MagnitudeCopy(client.Application):
                 f"Error processing origin reference {originReference.originID()} "
                 f"of event {parentID}: {e}"
             )
+
+    def updateObject(self, parentID, arg0):
+        if not self.copyAfterEventUpdate:
+            return
+        # process preferred origin references of events
+        event = datamodel.Event.Cast(arg0)
+        if not event:
+            return
+        orefCount = self.query().loadOriginReferences(event)
+        for iOriginRef in range(orefCount):
+            if (
+                event.preferredOriginID()
+                == event.originReference(iOriginRef).originID()
+            ):
+                try:
+                    originReference = datamodel.OriginReference.Cast(
+                        event.originReference(iOriginRef)
+                    )
+                    self.processOriginReference(event.publicID(), originReference)
+                except Exception as e:
+                    logging.error(
+                        f"Error processing origin reference {originReference.originID()} "
+                        f"of event {parentID}: {e}"
+                    )
+                return
 
 
 def main():
