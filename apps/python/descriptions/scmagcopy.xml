@@ -6,21 +6,21 @@
 		</description>
 		<configuration>
 			<parameter name="magType" type="list:string" default="M(USGS)">
-			        <description>
+				<description>
 				Comma separated list of magnitude types to copy to new origins.
-				The list order gives the magnityde type priority from high to low.
+				The list order gives the magnitude type priority from high to low.
 				Only one type from the list to copy to new origins.
 				</description>
 			</parameter>
 			<parameter name="keepTimeline" type="boolean" default="true">
-			        <description>
-				Copy magnitude into origin object only created after magnitude creation time.
+				<description>
+				Copy magnitude into origin object only if created after magnitude creation time.
 				If disabled, user allows to copy magnitude type into an older Origin, useful for
-				delayed review and a change in the proefered Origin of the event.
+				delayed review and a change in the preferred Origin of the event.
 				</description>
 			</parameter>
-			<parameter name="copyAfterEventUpdate" type="boolean" default="false">
-			        <description>
+			<parameter name="updatePreferredOrigin" type="boolean" default="false">
+				<description>
 				Enable a magnitude copy after any event update. The magnitude types will be copied
 				into the new preferred Origin if not present. User needs to disable `keepTimeline`
 				to copy magnitude into older Origin creation time.
@@ -28,59 +28,59 @@
 				</description>
 			</parameter>
 			<group name="magnitudeAuthor">
-			  	<description>
+				<description>
 			    	Filter the magnitude in 'magType' which are copied by author name.
 			  	</description>
-			  	<parameter name="allowed" type="list:string" default="">
-			    		<description>
+				<parameter name="allowed" type="list:string" default="">
+					<description>
 			      		List of only allowed magnitude author names which can be copy to new origins.
 					If empty latest available magnitude from magType is copied.  
 			    		</description>
-			  	</parameter>
-			  	<parameter name="denied" type="list:string" default="scmagcopy">
-			    		<description>
+				</parameter>
+				<parameter name="denied" type="list:string" default="">
+					<description>
 			      		List of denied magnitude author names.
 			    		</description>
-			  	</parameter>
+				</parameter>
 			</group>
 			<group name="originAuthor">
-			  	<description>
+				<description>
 			    	Filter the new origins by `Author` name where magnitudes are copied.
 			  	</description>
-			  	<parameter name="allowed" type="list:string">
-			    		<description>
+				<parameter name="allowed" type="list:string">
+					<description>
 			      		List of allowed author names. An origin with an author other than one part of this
 			      		list will be ignored. An empty string corresponds to an unset author name. If this
 			      		parameter is not set then all author names are allowed.
 			    		</description>
-			  	</parameter>
-			  	<parameter name="denied" type="list:string">
-			    		<description>
+				</parameter>
+				<parameter name="denied" type="list:string">
+					<description>
 			      		List of denied author names. An origin with an author other than one part of this
 			      		list will be allowed. An empty string corresponds to an unset author name. If this
 			      		parameter is not set then all author names are allowed.
 			    		</description>
-			  	</parameter>
+				</parameter>
 			</group>
 			<group name="originMethod">
-                                <description>
+				<description>
                                 Filter the new origins by `methodID` name where magnitudes are copied.
                                 </description>
-                                <parameter name="allowed" type="list:string">
-                                        <description>
+				<parameter name="allowed" type="list:string">
+					<description>
 					List of allowed methodID names. An origin created by a method other than one part 
 					of this list will be ignored. An empty string corresponds to an unset methodID name. 
 					If this parameter is not set then all methodID names are allowed.
                                         </description>
-                                </parameter>
-                                <parameter name="denied" type="list:string">
-                                        <description>
+				</parameter>
+				<parameter name="denied" type="list:string">
+					<description>
 					List of denied methdoID names. An origin created by a method other than one part
 					of this list will be allowed. An empty string corresponds to an unset methodID name. 
 					If this parameter is not set then all methodID names are allowed.
                                         </description>
-                                </parameter>
-                        </group>
+				</parameter>
+			</group>
 		</configuration>
 		<command-line>
 			<synopsis>
@@ -93,7 +93,6 @@
 				<optionReference>generic#plugins</optionReference>
 				<optionReference>generic#daemon</optionReference>
 			</group>
-
 			<group name="Verbosity">
 				<optionReference>verbosity#verbosity</optionReference>
 				<optionReference>verbosity#v</optionReference>
@@ -108,7 +107,6 @@
 				<optionReference>verbosity#trace</optionReference>
 				<optionReference>verbosity#log-file</optionReference>
 			</group>
-
 			<group name="Messaging">
 				<optionReference>messaging#user</optionReference>
 				<optionReference>messaging#host</optionReference>
@@ -118,7 +116,6 @@
 				<optionReference>messaging#encoding</optionReference>
 				<optionReference>messaging#start-stop-msg</optionReference>
 			</group>
-
 			<group name="Database">
 				<optionReference>database#db-driver-list</optionReference>
 				<optionReference>database#database</optionReference>
@@ -132,7 +129,7 @@
 				<option flag="" long-flag="mag-type" argument="arg" type="list:string" default="M(USGS)">
 					<description>
 					Comma separated list of magnitude types to copy to new origins.
-					The list order gives the magnityde type priority [from high to low].
+					The list order gives the magnityde type priority from high to low.
 					</description>
 				</option>
 			</group>
