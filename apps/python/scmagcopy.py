@@ -5,12 +5,15 @@ scmagcopy - SeisComP module copying magnitudes to new origin references.
 
 Processing steps performed:
 
- 1. Listen for new origins associated to an event (OriginReference).
- 2. Check if the referenced origin already contains a magnitude of the configured
-    type and stop here if this is the case.
+ 1. By default listen only for new origins associated to an event (OriginReference).
+    If updatePreferredOrigin is enabled, listen also to any event update about
+    the preferred origin.
+ 2. Check if the referenced origin (or new preferred origin if enabled) already 
+    contains any magnitude of the configured type and stop here if this is the case.
  3. Iterate through all origins and magnitudes of the corresponding event.
  4. Copy the latest magnitude of the configured type to the origin referenced by
-    the new origin reference just received.
+    the new origin reference just received. By default always copy magnitude created
+    before the origin creation time unless user disabled keepTimeline.
  5. Send the magnitude copy to the messaging system.
  6. Let scevent decide whether the new magnitude becomes preferred.
 
@@ -32,13 +35,13 @@ class MagnitudeCopy(client.Application):
         self.addMessagingSubscription("MAGNITUDE")
         self.setPrimaryMessagingGroup("MAGNITUDE")
         self.magAuthorsAllowed = []
-        self.magAuthorsDenied = ["scmagcopy"]
+        self.magAuthorsDenied = []
         self.orgAuthorsAllowed = []
         self.orgAuthorsDenied = []
         self.orgMethodsAllowed = []
         self.orgMethodsDenied = []
         self.magType = ["M(USGS)"]
-        self.copyAfterEventUpdate = False
+        self.updatePreferredOrigin = False
         self.keepTimeline = True
 
     def createCommandLineDescription(self):
@@ -70,7 +73,7 @@ class MagnitudeCopy(client.Application):
         except Exception:
             pass
         try:
-            self.copyAfterEventUpdate = self.configGetBool("copyAfterEventUpdate")
+            self.updatePreferredOrigin = self.configGetBool("updatePreferredOrigin")
         except Exception:
             pass
         try:
@@ -224,6 +227,7 @@ class MagnitudeCopy(client.Application):
             # All new origins regardless author name
             # can recieve a copy of the selected magnitude
             check = True
+
         # Check denied author list for copy
         if obj.creationInfo().author() in denied:
             logging.debug(
@@ -259,6 +263,7 @@ class MagnitudeCopy(client.Application):
             # All new origins regardless methodID name
             # can recieve a copy of the selected magnitude
             check = True
+
         # Check denied author list for copy
         if obj.methodID() in denied:
             logging.debug(
@@ -397,29 +402,27 @@ class MagnitudeCopy(client.Application):
             )
 
     def updateObject(self, parentID, arg0):
-        if not self.copyAfterEventUpdate:
+        if not self.updatePreferredOrigin:
             return
+
         # process preferred origin references of events
         event = datamodel.Event.Cast(arg0)
         if not event:
             return
+
         orefCount = self.query().loadOriginReferences(event)
         for iOriginRef in range(orefCount):
-            if (
-                event.preferredOriginID()
-                == event.originReference(iOriginRef).originID()
-            ):
-                try:
-                    originReference = datamodel.OriginReference.Cast(
-                        event.originReference(iOriginRef)
-                    )
-                    self.processOriginReference(event.publicID(), originReference)
-                except Exception as e:
-                    logging.error(
-                        f"Error processing origin reference {originReference.originID()} "
-                        f"of event {parentID}: {e}"
-                    )
-                return
+            oRef = event.originReference(iOriginRef)
+            if ( event.preferredOriginID() != oRef.originID() ):
+                continue
+            try:
+                self.processOriginReference(event.publicID(), oRef)
+            except Exception as e:
+                logging.error(
+                    f"Error processing origin reference {originReference.originID()} "
+                    f"of event {parentID}: {e}"
+                )
+            return
 
 
 def main():
